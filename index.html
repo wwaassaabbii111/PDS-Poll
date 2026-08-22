@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDS Root Cause Poll</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            500: '#64748b',
+                            600: '#475569',
+                            700: '#334155',
+                            900: '#0f172a',
+                        },
+                        accent: {
+                            50: '#f0fdfa',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Sophisticated selection cards */
+        .option-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid transparent;
+            background-color: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .option-card:hover:not(.disabled):not(.selected) {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03);
+            border-color: #e2e8f0;
+        }
+        .option-card.selected {
+            background-color: #f0fdfa; /* accent-50 */
+            border-color: #14b8a6; /* accent-500 */
+            box-shadow: 0 0 0 1px #14b8a6;
+        }
+        .option-card.disabled:not(.selected) {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background-color: #f8fafc;
+        }
+        
+        /* Custom Checkbox UI */
+        .custom-check {
+            transition: all 0.2s ease;
+        }
+        .option-card.selected .custom-check {
+            background-color: #14b8a6;
+            border-color: #14b8a6;
+        }
+        .option-card.selected .check-icon {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .check-icon {
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Chart Animations */
+        .chart-bar-fill {
+            transition: height 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .mobile-bar-fill {
+            transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        /* Tooltip */
+        .chart-bar:hover .bar-tooltip { opacity: 1; transform: translateY(0); }
+        .bar-tooltip { transform: translateY(8px); transition: all 0.2s ease; }
+    </style>
+</head>
+<body class="pb-16">
+
+    <!-- Minimalist Header -->
+    <header class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto px-4 md:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 bg-brand-900 rounded-lg flex items-center justify-center">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    </div>
+                    <span class="font-semibold text-lg tracking-tight text-brand-900">Process Insights</span>
+                </div>
+                
+                <div class="flex space-x-1 bg-gray-100/50 p-1 rounded-lg border border-gray-100">
+                    <button onclick="switchTab('vote')" id="tab-vote" class="px-5 py-1.5 rounded-md text-sm font-medium bg-white text-brand-900 shadow-sm transition-all">
+                        Survey
+                    </button>
+                    <button onclick="switchTab('results')" id="tab-results" class="px-5 py-1.5 rounded-md text-sm font-medium text-gray-500 hover:text-brand-900 transition-all">
+                        Analysis
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="w-full flex justify-center mt-8 px-4 md:px-8">
+        
+        <!-- VOTE TAB -->
+        <div id="view-vote" class="fade-in w-full max-w-2xl">
+            
+            <div id="voting-active-section">
+                <div class="mb-8">
+                    <span class="text-xs font-bold tracking-wider text-brand-500 uppercase mb-2 block">Current Initiative: PDS Flow</span>
+                    <h1 class="text-3xl font-bold text-brand-900 tracking-tight leading-tight mb-3">Identify primary barriers to PDS utilization.</h1>
+                    <p class="text-gray-500 text-base leading-relaxed">
+                        To prioritize our upcoming fishbone analysis, please select the <strong class="text-brand-900 font-semibold">top 3 root causes</strong> you observe in practice.
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-between mb-4 sticky top-16 bg-brand-50/90 backdrop-blur-sm py-3 z-10 -mx-4 px-4 sm:mx-0 sm:px-0 sm:bg-transparent sm:backdrop-blur-none sm:py-0">
+                    <div id="limit-warning" class="hidden text-sm font-medium text-amber-600 bg-amber-50 px-3 py-1.5 rounded-md border border-amber-100">
+                        Maximum selections reached
+                    </div>
+                    <div class="flex-grow"></div>
+                    <div id="selection-counter" class="inline-flex items-center justify-center px-4 py-1.5 rounded-full text-sm font-semibold bg-gray-200 text-gray-600 transition-colors">
+                        0 / 3 Selected
+                    </div>
+                </div>
+
+                <div id="options-container" class="space-y-2.5 mt-2">
+                    <!-- Options injected here by JS -->
+                </div>
+                
+                <div class="mt-12 flex justify-end">
+                    <button id="submit-btn" onclick="submitVotes()" disabled class="px-8 py-3.5 bg-brand-900 text-white font-medium rounded-lg shadow-md hover:bg-brand-700 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all w-full sm:w-auto">
+                        Submit Responses
+                    </button>
+                </div>
+            </div>
+
+            <!-- ALREADY VOTED MESSAGE -->
+            <div id="voting-locked-section" class="hidden py-16 text-center">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-accent-50 mb-6">
+                    <svg class="w-10 h-10 text-accent-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <h2 class="text-2xl font-bold text-brand-900 mb-3 tracking-tight">Responses Recorded</h2>
+                <p class="text-gray-500 mb-8 max-w-md mx-auto">Thank you for contributing to the analysis. Your selections have been securely logged.</p>
+                <div class="flex flex-col items-center space-y-5">
+                    <button onclick="switchTab('results')" class="px-6 py-2.5 bg-white border border-gray-200 text-brand-900 font-medium rounded-lg shadow-sm hover:bg-gray-50 transition-all">
+                        View Live Analysis
+                    </button>
+                    <button onclick="resetPoll()" class="text-sm text-gray-400 hover:text-red-500 transition-colors">
+                        Reset my response
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- RESULTS TAB -->
+        <div id="view-results" class="hidden fade-in w-full max-w-5xl">
+            
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-10">
+                <div>
+                    <h2 class="text-3xl font-bold text-brand-900 tracking-tight">Root Cause Analysis</h2>
+                    <p class="text-gray-500 mt-2">Aggregated results ordered by frequency of observation.</p>
+                </div>
+                <div class="mt-4 sm:mt-0 flex items-center space-x-4">
+                    <div class="text-right">
+                        <span class="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Cohort</span>
+                        <span id="total-votes-badge" class="block text-xl font-bold text-brand-900">0</span>
+                    </div>
+                    <div class="h-8 w-px bg-gray-200"></div>
+                    <div class="flex space-x-1">
+                        <button onclick="refreshResults()" class="p-2 text-gray-400 hover:text-brand-900 rounded-lg hover:bg-gray-100 transition-colors" title="Sync Data">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        </button>
+                        <button onclick="resetPoll()" class="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors" title="Reset Entire Poll">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- MOBILE VIEW (Horizontal Bars) -->
+            <div id="results-mobile" class="block md:hidden space-y-5 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+                <!-- Mobile results injected here -->
+            </div>
+
+            <!-- DESKTOP VIEW (Vertical Chart & Legend) -->
+            <div id="results-desktop" class="hidden md:block bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
+                
+                <!-- Chart Area -->
+                <div class="relative h-[380px] w-full border-l border-b border-gray-200 pl-4 pb-2 mb-10 flex mt-6">
+                    
+                    <!-- Y-Axis Labels -->
+                    <div class="absolute left-0 top-0 w-full h-full flex flex-col justify-between text-xs font-medium text-gray-400 -ml-12 pointer-events-none">
+                        <span class="transform -translate-y-2">100%</span>
+                        <span class="transform -translate-y-2">75%</span>
+                        <span class="transform -translate-y-2">50%</span>
+                        <span class="transform -translate-y-2">25%</span>
+                        <span class="transform translate-y-1">0%</span>
+                    </div>
+                    
+                    <!-- Grid Lines -->
+                    <div class="absolute left-0 top-0 w-full h-full flex flex-col justify-between pointer-events-none z-0">
+                        <div class="border-t border-gray-100 w-full"></div>
+                        <div class="border-t border-gray-100 w-full"></div>
+                        <div class="border-t border-gray-100 w-full"></div>
+                        <div class="border-t border-gray-100 w-full"></div>
+                        <div class="border-t border-transparent w-full"></div>
+                    </div>
+
+                    <!-- Vertical Bars Container -->
+                    <div id="desktop-bars" class="flex items-end justify-between w-full h-full z-10 px-2 space-x-1 sm:space-x-2 relative">
+                        <!-- Bars injected here -->
+                    </div>
+                </div>
+
+                <!-- Desktop Legend -->
+                <div>
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-5">Ranked Index</h3>
+                    <div id="desktop-legend" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-4 text-sm">
+                        <!-- Legend items injected here -->
+                    </div>
+                </div>
+
+            </div>
+            
+        </div>
+        
+    </main>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-brand-900 text-white px-5 py-3 rounded-lg shadow-xl transition-all duration-300 opacity-0 translate-y-4 pointer-events-none z-50 flex items-center font-medium text-sm">
+        <svg id="toast-icon" class="w-5 h-5 mr-2 text-accent-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <span id="toast-message">Success!</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const ROOT_CAUSES = [
+            "RN would rather do DC", "RN can DC faster", "DC faster with family at bedside",
+            "Inability to give/receive report", "RN apprehensive for next admission",
+            "Unaware of eligibility", "Undervalue PDS", "Perceived long wait time",
+            "Meds in route to unit from Pharm", "Perceived long discharge time",
+            "Patient prefers room due to lengthy pickup delay", "No keys, clothes, or family at home",
+            "Patient refuses due to comfort/privacy", "Patient refuses due to family at bedside",
+            "Patient wants a hot meal", "Special diet", "Diabetic"
+        ];
+
+        let selectedOptions = new Set();
+        const MAX_SELECTIONS = 3;
+        const STORAGE_KEY = 'pds_poll_v3_internal'; 
+        
+        let pollResults = Object.fromEntries(ROOT_CAUSES.map(cause => [cause, 0]));
+        let totalSubmissions = 0;
+
+        let db, auth, submissionsRef;
+
+        // Initialize Firebase with Invisible Anonymous Auth
+        async function setupFirebase() {
+            try {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'pds-poll-app';
+                const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+                
+                if (!firebaseConfig) {
+                    console.warn("No Firebase config detected. Running in local offline mode.");
+                    return false;
+                }
+
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // This handles the "no auth" requirement by authenticating silently
+                await signInAnonymously(auth);
+
+                submissionsRef = collection(db, 'artifacts', appId, 'public', 'data', 'submissions');
+                
+                // Real-time listener: Auto-updates charts when ANYONE votes
+                onSnapshot(submissionsRef, (snapshot) => {
+                    // Reset local counts before recounting
+                    pollResults = Object.fromEntries(ROOT_CAUSES.map(cause => [cause, 0]));
+                    totalSubmissions = snapshot.size;
+                    
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        if (data.choices) {
+                            data.choices.forEach(cause => {
+                                if (pollResults[cause] !== undefined) pollResults[cause]++;
+                            });
+                        }
+                    });
+                    
+                    // Live re-render if looking at results
+                    if (!document.getElementById('view-results').classList.contains('hidden')) {
+                        renderResults();
+                    }
+                }, (error) => {
+                    console.error("Backend sync error:", error);
+                });
+
+                return true;
+            } catch (error) {
+                console.error("Backend initialization failed:", error);
+                return false;
+            }
+        }
+
+        async function saveVoteToFirebase(selectedCausesArray) {
+            if (submissionsRef && auth.currentUser) {
+                // Save to live cloud database
+                await addDoc(submissionsRef, {
+                    choices: selectedCausesArray,
+                    timestamp: Date.now()
+                });
+            } else {
+                // Fallback if running purely locally without internet
+                return new Promise(resolve => {
+                    setTimeout(() => {
+                        selectedCausesArray.forEach(cause => {
+                            if (pollResults[cause] !== undefined) pollResults[cause]++;
+                        });
+                        totalSubmissions++;
+                        resolve(true);
+                    }, 600);
+                });
+            }
+        }
+
+        async function initApp() {
+            await setupFirebase();
+
+            if (localStorage.getItem(STORAGE_KEY)) {
+                document.getElementById('voting-active-section').classList.add('hidden');
+                document.getElementById('voting-locked-section').classList.remove('hidden');
+            } else {
+                renderVoteOptions();
+            }
+        }
+
+        function renderVoteOptions() {
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+
+            ROOT_CAUSES.forEach(cause => {
+                const isSelected = selectedOptions.has(cause);
+                const maxReached = selectedOptions.size >= MAX_SELECTIONS;
+                const isDisabled = maxReached && !isSelected;
+
+                const card = document.createElement('div');
+                card.className = `option-card rounded-xl p-4 sm:p-5 cursor-pointer flex items-start sm:items-center ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`;
+                card.onclick = () => toggleSelection(cause);
+
+                card.innerHTML = `
+                    <div class="flex-shrink-0 mr-4 mt-0.5 sm:mt-0">
+                        <div class="custom-check w-5 h-5 rounded-md border-2 ${isSelected ? 'border-accent-500 bg-accent-500' : 'border-gray-300 bg-white'} flex items-center justify-center">
+                            <svg class="check-icon w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+                        </div>
+                    </div>
+                    <div class="flex-grow text-sm sm:text-base ${isSelected ? 'font-semibold text-brand-900' : 'text-gray-700'}">${cause}</div>
+                `;
+                container.appendChild(card);
+            });
+            updateUIState();
+        }
+
+        function toggleSelection(cause) {
+            if (selectedOptions.has(cause)) {
+                selectedOptions.delete(cause);
+            } else if (selectedOptions.size < MAX_SELECTIONS) {
+                selectedOptions.add(cause);
+            }
+            renderVoteOptions();
+        }
+
+        function updateUIState() {
+            const count = selectedOptions.size;
+            const counter = document.getElementById('selection-counter');
+            const submitBtn = document.getElementById('submit-btn');
+            const warning = document.getElementById('limit-warning');
+
+            counter.innerText = `${count} / ${MAX_SELECTIONS} Selected`;
+            submitBtn.disabled = count === 0;
+
+            if (count >= MAX_SELECTIONS) {
+                warning.classList.remove('hidden');
+                counter.classList.replace('bg-gray-200', 'bg-accent-100');
+                counter.classList.replace('text-gray-600', 'text-accent-700');
+            } else {
+                warning.classList.add('hidden');
+                counter.classList.replace('bg-accent-100', 'bg-gray-200');
+                counter.classList.replace('text-accent-700', 'text-gray-600');
+            }
+        }
+
+        async function submitVotes() {
+            if (selectedOptions.size === 0) return;
+
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Processing...`;
+
+            try {
+                await saveVoteToFirebase(Array.from(selectedOptions));
+                localStorage.setItem(STORAGE_KEY, 'true');
+                
+                document.getElementById('voting-active-section').classList.add('hidden');
+                document.getElementById('voting-locked-section').classList.remove('hidden');
+                
+                setTimeout(() => switchTab('results'), 800);
+            } catch (error) {
+                btn.innerHTML = 'Submit Responses';
+                btn.disabled = false;
+                showToast('Submission failed.', 'error');
+            }
+        }
+
+        function renderResults() {
+            const mobileContainer = document.getElementById('results-mobile');
+            const desktopBarsContainer = document.getElementById('desktop-bars');
+            const desktopLegendContainer = document.getElementById('desktop-legend');
+            
+            mobileContainer.innerHTML = '';
+            desktopBarsContainer.innerHTML = '';
+            desktopLegendContainer.innerHTML = '';
+
+            const sortedResults = Object.entries(pollResults).sort((a, b) => b[1] - a[1]);
+            
+            // Format number to be visually appealing (e.g. 1,000)
+            document.getElementById('total-votes-badge').innerText = totalSubmissions.toLocaleString();
+
+            sortedResults.forEach(([cause, count], index) => {
+                const percentage = totalSubmissions > 0 ? Math.round((count / totalSubmissions) * 100) : 0;
+                const rankNumber = index + 1; 
+                const isTop5 = rankNumber <= 5 && count > 0; 
+                const hasVotes = count > 0;
+                
+                // MOBILE RENDER (Horizontal)
+                const mobileHtml = `
+                    <div class="group">
+                        <div class="flex justify-between text-sm mb-1.5 items-end">
+                            <span class="font-medium text-gray-800 flex items-start pr-3 leading-snug">
+                                <span class="inline-flex items-center justify-center w-5 h-5 ${isTop5 ? 'bg-brand-900 text-white' : 'bg-gray-100 text-gray-500'} rounded text-[10px] font-bold mr-2.5 mt-0.5 flex-shrink-0">${rankNumber}</span>
+                                <span>${cause}</span>
+                            </span>
+                            <div class="text-right flex-shrink-0">
+                                <span class="block font-bold ${isTop5 ? 'text-accent-600' : 'text-gray-900'}">${percentage}%</span>
+                                <span class="block text-[10px] text-gray-400 font-medium uppercase tracking-wider">${count} count</span>
+                            </div>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                            <div class="mobile-bar-fill h-full rounded-full ${isTop5 ? 'bg-accent-500' : 'bg-gray-300'}" style="width: 0%" data-width="${percentage}%"></div>
+                        </div>
+                    </div>
+                `;
+                mobileContainer.insertAdjacentHTML('beforeend', mobileHtml);
+
+                // DESKTOP RENDER (Vertical Bars)
+                const barBaseColor = isTop5 ? 'bg-accent-500' : 'bg-gray-200';
+                const barHoverColor = isTop5 ? 'bg-accent-600' : 'bg-gray-300';
+                const minHeightClass = hasVotes ? 'min-h-[4px]' : '';
+
+                const desktopBarHtml = `
+                    <div class="flex flex-col items-center justify-end h-full w-full chart-bar group relative cursor-crosshair" title="${cause}">
+                        
+                        <div class="bar-tooltip absolute bottom-full mb-2 bg-brand-900 text-white px-3 py-2 rounded-lg shadow-xl opacity-0 pointer-events-none whitespace-nowrap z-50 flex flex-col items-center">
+                            <span class="text-xs text-gray-300 font-medium mb-1">Rank #${rankNumber}</span>
+                            <div class="flex items-baseline space-x-2">
+                                <span class="font-bold text-lg leading-none">${percentage}%</span>
+                                <span class="text-xs text-accent-400 font-medium uppercase tracking-wider">${count} Votes</span>
+                            </div>
+                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[6px] border-l-transparent border-r-transparent border-t-brand-900"></div>
+                        </div>
+
+                        <div class="chart-bar-fill w-full max-w-[2.5rem] ${barBaseColor} group-hover:${barHoverColor} rounded-t-md flex flex-col items-center justify-start pt-1.5 ${minHeightClass}"
+                             style="height: 0%" data-height="${percentage}%">
+                             ${hasVotes ? `<span class="text-[10px] font-bold text-white opacity-0 group-hover:opacity-100 transition-opacity">${percentage}%</span>` : ''}
+                        </div>
+                        
+                        <div class="mt-3 text-xs font-semibold ${isTop5 ? 'text-brand-900' : 'text-gray-400'}">${rankNumber}</div>
+                    </div>
+                `;
+                desktopBarsContainer.insertAdjacentHTML('beforeend', desktopBarHtml);
+
+                // DESKTOP LEGEND
+                const legendHtml = `
+                    <div class="flex items-start py-1 transition-colors">
+                        <span class="inline-flex items-center justify-center w-5 h-5 rounded ${isTop5 ? 'bg-brand-900 text-white' : 'bg-gray-100 text-gray-500'} text-[10px] font-bold mr-3 mt-0.5 flex-shrink-0">${rankNumber}</span>
+                        <div>
+                            <span class="block ${isTop5 ? 'text-gray-900 font-semibold' : 'text-gray-600 font-medium'} leading-snug text-sm">
+                                ${cause} 
+                            </span>
+                            <span class="block text-[11px] ${isTop5 ? 'text-accent-600 font-bold' : 'text-gray-400'} mt-0.5">
+                                ${count} Responses &middot; ${percentage}%
+                            </span>
+                        </div>
+                    </div>
+                `;
+                desktopLegendContainer.insertAdjacentHTML('beforeend', legendHtml);
+            });
+
+            // Trigger animations
+            setTimeout(() => {
+                mobileContainer.querySelectorAll('[data-width]').forEach(bar => bar.style.width = bar.getAttribute('data-width'));
+                desktopBarsContainer.querySelectorAll('[data-height]').forEach(bar => bar.style.height = bar.getAttribute('data-height'));
+            }, 50);
+        }
+
+        function refreshResults() { 
+            renderResults(); 
+            // Optional subtle toast on manual refresh
+            const svgIcon = document.getElementById('toast-icon');
+            svgIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>`;
+            showToast('Data synchronized');
+        }
+
+        async function resetPoll() {
+            // Clear local storage lock
+            localStorage.removeItem(STORAGE_KEY);
+            
+            // Wipe actual Cloud Database if connected
+            if (submissionsRef && auth && auth.currentUser) {
+                try {
+                    const snapshot = await getDocs(submissionsRef);
+                    const deletePromises = [];
+                    snapshot.forEach(doc => {
+                        deletePromises.push(deleteDoc(doc.ref));
+                    });
+                    await Promise.all(deletePromises);
+                } catch (error) {
+                    console.error("Failed to clear cloud data:", error);
+                }
+            } else {
+                // Clear local memory fallback
+                pollResults = Object.fromEntries(ROOT_CAUSES.map(cause => [cause, 0]));
+                totalSubmissions = 0;
+            }
+            
+            selectedOptions.clear();
+            
+            // Reset UI states
+            document.getElementById('voting-locked-section').classList.add('hidden');
+            document.getElementById('voting-active-section').classList.remove('hidden');
+            
+            renderVoteOptions();
+            
+            // Show reset confirmation toast
+            const svgIcon = document.getElementById('toast-icon');
+            svgIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>`;
+            showToast('Poll data has been reset');
+            
+            switchTab('vote');
+        }
+
+        function switchTab(tab) {
+            const voteView = document.getElementById('view-vote');
+            const resultsView = document.getElementById('view-results');
+            const tabVote = document.getElementById('tab-vote');
+            const tabResults = document.getElementById('tab-results');
+
+            if (tab === 'vote') {
+                voteView.classList.remove('hidden');
+                resultsView.classList.add('hidden');
+                
+                tabVote.classList.replace('text-gray-500', 'text-brand-900');
+                tabVote.classList.replace('hover:text-brand-900', 'bg-white');
+                tabVote.classList.add('shadow-sm');
+                tabVote.classList.remove('hover:bg-gray-100');
+                
+                tabResults.classList.replace('text-brand-900', 'text-gray-500');
+                tabResults.classList.replace('bg-white', 'hover:text-brand-900');
+                tabResults.classList.remove('shadow-sm');
+                tabResults.classList.add('hover:bg-gray-100');
+            } else {
+                voteView.classList.add('hidden');
+                resultsView.classList.remove('hidden');
+                
+                tabResults.classList.replace('text-gray-500', 'text-brand-900');
+                tabResults.classList.replace('hover:text-brand-900', 'bg-white');
+                tabResults.classList.add('shadow-sm');
+                tabResults.classList.remove('hover:bg-gray-100');
+                
+                tabVote.classList.replace('text-brand-900', 'text-gray-500');
+                tabVote.classList.replace('bg-white', 'hover:text-brand-900');
+                tabVote.classList.remove('shadow-sm');
+                tabVote.classList.add('hover:bg-gray-100');
+                
+                renderResults(); 
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = message;
+            
+            if (type === 'error') {
+                document.getElementById('toast-icon').innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>`;
+                document.getElementById('toast-icon').classList.replace('text-accent-500', 'text-red-400');
+            }
+            
+            toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            setTimeout(() => toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none'), 3000);
+        }
+
+        // Expose functions globally for the inline HTML buttons (required when using script type="module")
+        window.switchTab = switchTab;
+        window.submitVotes = submitVotes;
+        window.resetPoll = resetPoll;
+        window.refreshResults = refreshResults;
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
